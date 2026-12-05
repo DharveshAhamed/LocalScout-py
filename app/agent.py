@@ -2,7 +2,7 @@ import os
 import httpx
 import re
 from dotenv import load_dotenv
-from ollama import chat
+from app.llm import generate_structured, generate_text
 from app.schemas import JobScore, EmailDraft
 
 load_dotenv()
@@ -27,14 +27,11 @@ def score_job(job: dict) -> JobScore:
         f"Title: {job['title']}\nCompany: {job['company']}\n"
         f"Location: {job['location']}\nDescription:\n{job['description']}"
     )
-    response = chat(
-        model="qwen3:8b",
-        messages=[{"role": "user", "content": prompt}],
-        format=JobScore.model_json_schema(),
-        options={"temperature": 0.1},
-        think=False,
+    return generate_structured(
+        user_prompt=prompt,
+        schema_model=JobScore,
+        temperature=0.1,
     )
-    return JobScore.model_validate_json(response.message.content)
 
 
 def find_hr_contact(company: str) -> tuple[str | None, str | None]:
@@ -67,14 +64,11 @@ def draft_email(job: dict, why_fit: str, hr_first_name: str | None) -> EmailDraf
         f"Role: {job['title']}\nCompany: {job['company']}\nWhy Fit: {why_fit}\n"
         f"{CANDIDATE_PROFILE}"
     )
-    response = chat(
-        model="qwen3:8b",
-        messages=[{"role": "user", "content": prompt}],
-        format=EmailDraft.model_json_schema(),
-        options={"temperature": 0.4},
-        think=False,
+    return generate_structured(
+        user_prompt=prompt,
+        schema_model=EmailDraft,
+        temperature=0.4,
     )
-    return EmailDraft.model_validate_json(response.message.content)
 
 def fetch_website_summary(website: str) -> str:
     url = website if website.startswith("http") else f"https://{website}"
@@ -89,21 +83,13 @@ def fetch_website_summary(website: str) -> str:
     if not clean_text:
         return "No website summary available."
 
-    response = chat(
-        model="qwen3:8b",
-        messages=[
-            {
-                "role": "user",
-                "content": (
-                    "Summarize what this Kerala startup builds in 2 short sentences "
-                    "based ONLY on the text below:\n\n" + clean_text
-                ),
-            }
-        ],
-        options={"temperature": 0.1},
-        think=False,
+    return generate_text(
+        user_prompt=(
+            "Summarize what this Kerala startup builds in 2 short sentences "
+            "based ONLY on the text below:\n\n" + clean_text
+        ),
+        temperature=0.1,
     )
-    return response.message.content.strip()
 
 
 def draft_startup_pitch(
@@ -124,11 +110,8 @@ def draft_startup_pitch(
         f"Role Interested In: {target_role}\n"
         f"{CANDIDATE_PROFILE}"
     )
-    response = chat(
-        model="qwen3:8b",
-        messages=[{"role": "user", "content": prompt}],
-        format=EmailDraft.model_json_schema(),
-        options={"temperature": 0.4},
-        think=False,
+    return generate_structured(
+        user_prompt=prompt,
+        schema_model=EmailDraft,
+        temperature=0.4,
     )
-    return EmailDraft.model_validate_json(response.message.content)
