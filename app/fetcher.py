@@ -24,8 +24,12 @@ def fetch_adzuna_jobs(query: str = "python", location: str = "Kerala", days_old:
         "max_days_old": days_old,
     }
 
-    response = httpx.get(url, params=params, timeout=15.0)
-    response.raise_for_status()
+    try:
+        response = httpx.get(url, params=params, timeout=30.0)
+        response.raise_for_status()
+    except httpx.HTTPError:
+        return []
+
 
     raw_jobs = response.json().get("results", [])
 
@@ -65,8 +69,12 @@ def fetch_serpapi_jobs(
         "api_key": api_key,
     }
 
-    response = httpx.get("https://serpapi.com/search.json", params=params, timeout=15.0)
-    response.raise_for_status()
+    try:
+        response = httpx.get(url, params=params, timeout=30.0)
+        response.raise_for_status()
+    except httpx.HTTPError:
+        return []
+
 
     raw_jobs = response.json().get("jobs_results", [])
 
