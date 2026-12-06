@@ -1,4 +1,7 @@
+import os
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+
 from app.db import (
     init_db,
     save_new_jobs,
@@ -20,6 +23,16 @@ from app.agent import (
 
 
 app = FastAPI(title="LocalScout API", version="1.0.0")
+frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000").strip()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[frontend_url, "http://127.0.0.1:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 init_db()
 
 
@@ -32,7 +45,7 @@ def health_check():
 def scan_jobs(query: str = "python", location: str = "Kerala", days_old: int = 14):
     adzuna_jobs = fetch_adzuna_jobs(query=query, location=location, days_old=days_old)
     serpapi_jobs = fetch_serpapi_jobs(
-        query=f"{query} fresher OR intern",
+        query=f"{query} fresher OR intern OR junior OR trainee",
         location=f"{location}, India",
     )
     all_jobs = adzuna_jobs + serpapi_jobs
