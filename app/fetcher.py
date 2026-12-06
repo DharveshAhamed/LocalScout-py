@@ -70,10 +70,11 @@ def fetch_serpapi_jobs(
     }
 
     try:
-        response = httpx.get(url, params=params, timeout=30.0)
+        response = httpx.get("https://serpapi.com/search.json", params=params, timeout=30.0)
         response.raise_for_status()
     except httpx.HTTPError:
         return []
+
 
 
     raw_jobs = response.json().get("jobs_results", [])
