@@ -25,7 +25,7 @@ Hunting for entry-level Python and AI roles manually means filtering out hidden 
 ---
 
 ## Key Features
-- **Multi-Source Job Discovery (`POST /scan`):** Pulls openings from Adzuna and SerpApi Google Jobs, automatically filtering out senior/lead/manager/architect titles.
+- **Multi-Source Job Discovery (`POST /scan`):** Pulls openings from Adzuna and SerpApi Google Jobs, automatically filtering out senior, lead, manager, architect, and principal titles.
 - **Cloud PostgreSQL Deduplication (`app/db.py`):** Persists jobs in Supabase PostgreSQL using `job_id` primary keys and `ON CONFLICT (job_id) DO NOTHING` so duplicate listings are never reprocessed.
 - **Hybrid LLM Switch (`app/llm.py`):** Switch seamlessly between local `ollama` (`qwen3:8b`) and cloud `groq` (`openai/gpt-oss-20b`) by changing one environment variable (`LLM_PROVIDER`).
 - **Profile Fit Scoring & Email Drafting (`POST /jobs/{job_id}/draft`, `POST /process-new`):** Scores each role (`0–100`) against candidate skills, detects hidden 3+ year experience requirements, looks up HR contacts via Hunter.io, and drafts tailored outreach emails.
@@ -57,3 +57,74 @@ localscout-py/
 │       └── test.yml    # GitHub Actions CI running pytest on push & PR
 ├── .env.example
 └── requirements.txt
+```
+
+---
+
+## API Endpoints
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/` | Health check |
+| `POST` | `/scan` | Fetch jobs from Adzuna & SerpApi and save new roles |
+| `GET` | `/jobs` | List all jobs (optional `?status=New\|Drafted\|Skipped`) |
+| `POST` | `/jobs/{job_id}/draft` | Score a job, look up HR contact, and draft an email |
+| `POST` | `/process-new` | Batch score and draft up to `limit` new jobs |
+| `POST` | `/outreach-startup` | Summarize a startup website and draft a cold pitch |
+
+---
+
+## Local Setup
+
+### 1. Clone the repository
+```bash
+git clone [https://github.com/DharveshAhamed/LocalScout-py.git](https://github.com/DharveshAhamed/LocalScout-py.git)
+cd LocalScout-py
+```
+
+### 2. Backend Setup (FastAPI)
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Fill in `.env` with your keys:
+- `DATABASE_URL` (Supabase PostgreSQL Session Pooler URI)
+- `LLM_PROVIDER` (`ollama` for local Mac runs, or `groq` for cloud)
+- `OLLAMA_MODEL=qwen3:8b` (if using Ollama)
+- `GROQ_API_KEY` + `GROQ_MODEL=openai/gpt-oss-20b` (if using Groq)
+- `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `SERPAPI_KEY`, `HUNTER_API_KEY`
+- `FRONTEND_URL=http://localhost:3000`
+
+Start the backend:
+```bash
+ollama pull qwen3:8b   # only needed when LLM_PROVIDER=ollama
+uvicorn app.main:app --reload
+```
+
+### 3. Frontend Setup (Next.js)
+```bash
+cd frontend
+npm install
+echo "NEXT_PUBLIC_API_URL=[http://127.0.0.1:8000](http://127.0.0.1:8000)" > .env.local
+npm run dev
+```
+
+Open **http://localhost:3000** in your browser.
+
+---
+
+## Running Tests
+```bash
+python -m pytest tests/test_unit.py -v
+```
+
+---
+
+## Author
+**Dharvesh Ahamed**
+- GitHub: https://github.com/DharveshAhamed
+- LinkedIn: https://linkedin.com/in/dharveshahamed
+- Portfolio: https://dharveshahamed.in
