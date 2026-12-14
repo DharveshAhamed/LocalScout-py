@@ -43,11 +43,14 @@ interface StartupPitchResult {
   };
 }
 
-type TabOption = "All" | "New" | "Drafted" | "Skipped" | "Startup";
+type FilterTab = "All" | "New" | "Drafted" | "Skipped";
+type PageView = "jobs" | "startup";
 
 export default function DashboardPage() {
+  const [dark, setDark] = useState(false);
+  const [view, setView] = useState<PageView>("jobs");
   const [jobs, setJobs] = useState<Job[]>([]);
-  const [activeTab, setActiveTab] = useState<TabOption>("All");
+  const [filterTab, setFilterTab] = useState<FilterTab>("All");
   const [loadingJobs, setLoadingJobs] = useState(true);
   const [scanning, setScanning] = useState(false);
   const [processing, setProcessing] = useState(false);
@@ -55,18 +58,15 @@ export default function DashboardPage() {
   const [banner, setBanner] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Scan inputs
   const [query, setQuery] = useState("python");
   const [location, setLocation] = useState("Kerala");
 
-  // Draft modal state
   const [modalData, setModalData] = useState<{
     job: Job;
     result: DraftResult;
   } | null>(null);
   const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
 
-  // Kerala startup outreach state
   const [startupCompany, setStartupCompany] = useState("");
   const [startupWebsite, setStartupWebsite] = useState("");
   const [startupRole, setStartupRole] = useState(
@@ -76,6 +76,21 @@ export default function DashboardPage() {
   const [pitchResult, setPitchResult] = useState<StartupPitchResult | null>(
     null
   );
+
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      const saved = localStorage.getItem("localscout-theme");
+      if (saved === "dark") setDark(true);
+    });
+  }, []);
+
+  function toggleTheme() {
+    setDark((prev) => {
+      const next = !prev;
+      localStorage.setItem("localscout-theme", next ? "dark" : "light");
+      return next;
+    });
+  }
 
   async function refreshJobs() {
     setLoadingJobs(true);
@@ -226,108 +241,137 @@ export default function DashboardPage() {
     Skipped: jobs.filter((j) => j.status === "Skipped").length,
   };
 
+  const scoredJobs = jobs.filter((j) => j.match_score !== null);
+  const avgMatch =
+    scoredJobs.length > 0
+      ? Math.round(
+          scoredJobs.reduce((acc, j) => acc + (j.match_score ?? 0), 0) /
+            scoredJobs.length
+        )
+      : null;
+
   const filteredJobs =
-    activeTab === "All" || activeTab === "Startup"
+    filterTab === "All"
       ? jobs
-      : jobs.filter((j) => j.status === activeTab);
+      : jobs.filter((j) => j.status === filterTab);
+
+  // Swiss Grid theme tokens
+  const pageBg = dark
+    ? "bg-zinc-950 text-zinc-100"
+    : "bg-white text-zinc-900";
+  const border = dark ? "border-zinc-800" : "border-zinc-200";
+  const divider = dark ? "divide-zinc-800" : "divide-zinc-200";
+  const surface = dark ? "bg-zinc-900/60" : "bg-zinc-50/70";
+  const inputBg = dark
+    ? "border-zinc-800 bg-zinc-900 text-zinc-100 placeholder-zinc-500 focus:border-zinc-500"
+    : "border-zinc-200 bg-white text-zinc-900 placeholder-zinc-400 focus:border-zinc-900";
+  const muted = dark ? "text-zinc-400" : "text-zinc-500";
+  const primaryBtn = dark
+    ? "bg-white text-zinc-950 hover:bg-zinc-200"
+    : "bg-zinc-950 text-white hover:bg-zinc-800";
+  const secondaryBtn = dark
+    ? "border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
+    : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50";
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100">
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        {/* Header */}
-        <header className="mb-8 flex flex-col gap-4 border-b border-slate-800 pb-6 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-white">
+    <div className={`min-h-screen transition-colors ${pageBg}`}>
+      {/* Top Navbar */}
+      <nav className={`border-b ${border}`}>
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <div className="flex items-center gap-6">
+            <span className="text-base font-semibold tracking-tight">
               LocalScout
-            </h1>
-            <p className="text-sm text-slate-400">
-              AI Job Discovery, Fresher Scoring &amp; Startup Outreach
-            </p>
+            </span>
+            <div className="flex items-center gap-1 text-sm">
+              <button
+                onClick={() => setView("jobs")}
+                className={`rounded-md px-3 py-1.5 font-medium transition ${
+                  view === "jobs"
+                    ? dark
+                      ? "bg-zinc-800 text-white"
+                      : "bg-zinc-100 text-zinc-950"
+                    : `${muted} hover:opacity-80`
+                }`}
+              >
+                Dashboard
+              </button>
+              <button
+                onClick={() => setView("startup")}
+                className={`rounded-md px-3 py-1.5 font-medium transition ${
+                  view === "startup"
+                    ? dark
+                      ? "bg-zinc-800 text-white"
+                      : "bg-zinc-100 text-zinc-950"
+                    : `${muted} hover:opacity-80`
+                }`}
+              >
+                Startup Pitch
+              </button>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Role (e.g. python)"
-              className="w-36 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
-            />
-            <input
-              type="text"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder="Location"
-              className="w-32 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
-            />
-            <button
-              onClick={handleScan}
-              disabled={scanning}
-              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:opacity-50"
-            >
-              {scanning ? "Scanning..." : "Scan Jobs"}
-            </button>
+          <div className="flex items-center gap-2">
             <button
               onClick={handleProcessNew}
               disabled={processing || counts.New === 0}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:opacity-50"
+              className={`rounded-md border px-3 py-1.5 text-xs font-medium transition disabled:opacity-40 ${secondaryBtn}`}
             >
               {processing ? "Processing..." : "Process Top 5 New"}
             </button>
+            <button
+              onClick={toggleTheme}
+              aria-label="Toggle dark mode"
+              className={`rounded-md border px-3 py-1.5 text-xs font-medium transition ${secondaryBtn}`}
+            >
+              {dark ? "Light Mode" : "Dark Mode"}
+            </button>
           </div>
-        </header>
+        </div>
+      </nav>
 
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         {/* Alerts */}
         {banner && (
-          <div className="mb-6 rounded-lg border border-emerald-800 bg-emerald-950/60 px-4 py-3 text-sm text-emerald-200">
+          <div
+            className={`mb-6 rounded-md border px-4 py-2.5 text-xs ${
+              dark
+                ? "border-emerald-900 bg-emerald-950/40 text-emerald-300"
+                : "border-emerald-200 bg-emerald-50 text-emerald-800"
+            }`}
+          >
             {banner}
           </div>
         )}
         {error && (
-          <div className="mb-6 rounded-lg border border-rose-800 bg-rose-950/60 px-4 py-3 text-sm text-rose-200">
+          <div
+            className={`mb-6 rounded-md border px-4 py-2.5 text-xs ${
+              dark
+                ? "border-rose-900 bg-rose-950/40 text-rose-300"
+                : "border-rose-200 bg-rose-50 text-rose-700"
+            }`}
+          >
             {error}
           </div>
         )}
 
-        {/* Tabs */}
-        <div className="mb-6 flex flex-wrap gap-2">
-          {(["All", "New", "Drafted", "Skipped"] as const).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                activeTab === tab
-                  ? "bg-white text-slate-900"
-                  : "bg-slate-900 text-slate-300 hover:bg-slate-800"
-              }`}
-            >
-              {tab} ({counts[tab]})
-            </button>
-          ))}
-          <button
-            onClick={() => setActiveTab("Startup")}
-            className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-              activeTab === "Startup"
-                ? "bg-amber-400 text-slate-950"
-                : "bg-slate-900 text-amber-300 hover:bg-slate-800"
-            }`}
-          >
-            Kerala Startup Pitch
-          </button>
-        </div>
-
-        {/* Kerala Startup Pitch View */}
-        {activeTab === "Startup" ? (
+        {view === "startup" ? (
+          /* Startup Pitch View */
           <section className="grid gap-6 md:grid-cols-2">
             <form
               onSubmit={handleStartupPitch}
-              className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/70 p-6"
+              className={`space-y-4 rounded-lg border p-6 ${border} ${surface}`}
             >
-              <h2 className="text-lg font-semibold text-white">
-                Research &amp; Pitch a Kerala Startup
-              </h2>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-400">
+                <h2 className="text-sm font-semibold">
+                  Kerala Startup Cold Pitch
+                </h2>
+                <p className={`mt-1 text-xs ${muted}`}>
+                  Summarize a startup&apos;s website, check Hunter.io, and draft
+                  a pitch.
+                </p>
+              </div>
+              <div>
+                <label className={`mb-1 block text-xs font-medium ${muted}`}>
                   Company Name
                 </label>
                 <input
@@ -335,11 +379,11 @@ export default function DashboardPage() {
                   value={startupCompany}
                   onChange={(e) => setStartupCompany(e.target.value)}
                   placeholder="e.g. TinkerHub or InApp"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                  className={`w-full rounded-md border px-3 py-2 text-sm focus:outline-none ${inputBg}`}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-400">
+                <label className={`mb-1 block text-xs font-medium ${muted}`}>
                   Website URL
                 </label>
                 <input
@@ -347,55 +391,62 @@ export default function DashboardPage() {
                   value={startupWebsite}
                   onChange={(e) => setStartupWebsite(e.target.value)}
                   placeholder="https://example.com"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                  className={`w-full rounded-md border px-3 py-2 text-sm focus:outline-none ${inputBg}`}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-400">
+                <label className={`mb-1 block text-xs font-medium ${muted}`}>
                   Target Role
                 </label>
                 <input
                   required
                   value={startupRole}
                   onChange={(e) => setStartupRole(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                  className={`w-full rounded-md border px-3 py-2 text-sm focus:outline-none ${inputBg}`}
                 />
               </div>
               <button
                 type="submit"
                 disabled={pitching}
-                className="w-full rounded-lg bg-amber-400 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-300 disabled:opacity-50"
+                className={`w-full rounded-md px-4 py-2 text-sm font-medium transition disabled:opacity-50 ${primaryBtn}`}
               >
                 {pitching ? "Researching & Drafting..." : "Generate Pitch"}
               </button>
             </form>
 
-            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-6">
+            <div className={`rounded-lg border p-6 ${border}`}>
               {pitchResult ? (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-semibold text-white">
+                  <div className="flex items-center justify-between border-b pb-3 border-inherit">
+                    <h3 className="text-sm font-semibold">
                       {pitchResult.company}
                     </h3>
-                    <span className="rounded-full bg-slate-800 px-3 py-1 text-xs text-slate-300">
+                    <span className={`font-mono text-xs ${muted}`}>
                       {pitchResult.hr_email}
                     </span>
                   </div>
-                  <p className="rounded-lg bg-slate-950 p-3 text-xs text-slate-300">
-                    <strong className="text-amber-300">Summary:</strong>{" "}
+                  <p className={`text-xs leading-relaxed ${muted}`}>
                     {pitchResult.website_summary}
                   </p>
                   <div>
-                    <p className="text-xs font-medium text-slate-400">
+                    <p
+                      className={`text-[11px] font-medium uppercase tracking-wider ${muted}`}
+                    >
                       Subject
                     </p>
-                    <p className="mt-1 text-sm font-medium text-white">
+                    <p className="mt-1 text-sm font-medium">
                       {pitchResult.draft.subject}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs font-medium text-slate-400">Body</p>
-                    <pre className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-950 p-3 font-sans text-sm text-slate-200">
+                    <p
+                      className={`text-[11px] font-medium uppercase tracking-wider ${muted}`}
+                    >
+                      Body
+                    </p>
+                    <pre
+                      className={`mt-1 whitespace-pre-wrap rounded-md border p-3 font-sans text-sm ${border} ${surface}`}
+                    >
                       {pitchResult.draft.body}
                     </pre>
                   </div>
@@ -406,146 +457,281 @@ export default function DashboardPage() {
                         "pitch"
                       )
                     }
-                    className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
+                    className={`rounded-md px-4 py-2 text-xs font-medium transition ${primaryBtn}`}
                   >
-                    {copiedLabel === "pitch" ? "Copied!" : "Copy Pitch"}
+                    {copiedLabel === "pitch" ? "Copied" : "Copy Pitch"}
                   </button>
                 </div>
               ) : (
-                <p className="text-sm text-slate-400">
-                  Enter a startup&apos;s name and website to summarize what they
-                  build, look up an HR email via Hunter.io, and draft a
-                  tailored pitch.
+                <p className={`text-sm ${muted}`}>
+                  Enter a startup&apos;s name and website to generate a
+                  tailored cold pitch.
                 </p>
               )}
             </div>
           </section>
-        ) : loadingJobs ? (
-          <p className="text-sm text-slate-400">Loading jobs from Supabase...</p>
-        ) : filteredJobs.length === 0 ? (
-          <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-8 text-center text-sm text-slate-400">
-            No jobs in this tab yet. Click <strong>Scan Jobs</strong> to fetch
-            fresh listings.
-          </div>
         ) : (
-          /* Job Cards Grid */
-          <section className="grid gap-4 md:grid-cols-2">
-            {filteredJobs.map((job) => (
-              <article
-                key={job.job_id}
-                className="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-900/70 p-5"
+          /* Jobs Swiss Grid View */
+          <>
+            {/* Scan Bar */}
+            <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center">
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search role (e.g. python)"
+                className={`flex-1 rounded-md border px-3 py-2 text-sm focus:outline-none ${inputBg}`}
+              />
+              <input
+                type="text"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="Location (e.g. Kerala)"
+                className={`w-full rounded-md border px-3 py-2 text-sm focus:outline-none sm:w-48 ${inputBg}`}
+              />
+              <button
+                onClick={handleScan}
+                disabled={scanning}
+                className={`rounded-md px-5 py-2 text-sm font-medium transition disabled:opacity-50 ${primaryBtn}`}
               >
-                <div>
-                  <div className="mb-2 flex items-start justify-between gap-2">
-                    <h2 className="text-base font-semibold text-white">
-                      {job.title}
-                    </h2>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      {job.match_score !== null && (
-                        <span className="rounded-full bg-indigo-950 px-2.5 py-0.5 text-xs font-semibold text-indigo-300">
-                          {job.match_score}/100
-                        </span>
-                      )}
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                          job.status === "Drafted"
-                            ? "bg-emerald-950 text-emerald-300"
-                            : job.status === "Skipped"
-                              ? "bg-slate-800 text-slate-400"
-                              : "bg-sky-950 text-sky-300"
-                        }`}
+                {scanning ? "Scanning..." : "Scan Jobs"}
+              </button>
+            </div>
+
+            {/* 3-Card KPI Strip */}
+            <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className={`rounded-lg border p-4 ${border}`}>
+                <p
+                  className={`text-[11px] font-medium uppercase tracking-wider ${muted}`}
+                >
+                  New Roles
+                </p>
+                <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
+                  {counts.New}
+                </p>
+                <p className={`mt-0.5 text-xs ${muted}`}>
+                  {counts.All} total tracked
+                </p>
+              </div>
+              <div className={`rounded-lg border p-4 ${border}`}>
+                <p
+                  className={`text-[11px] font-medium uppercase tracking-wider ${muted}`}
+                >
+                  Drafted
+                </p>
+                <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
+                  {counts.Drafted}
+                </p>
+                <p className={`mt-0.5 text-xs ${muted}`}>
+                  {counts.Skipped} skipped
+                </p>
+              </div>
+              <div className={`rounded-lg border p-4 ${border}`}>
+                <p
+                  className={`text-[11px] font-medium uppercase tracking-wider ${muted}`}
+                >
+                  Avg Match
+                </p>
+                <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
+                  {avgMatch !== null ? `${avgMatch}%` : "—"}
+                </p>
+                <p className={`mt-0.5 text-xs ${muted}`}>
+                  Across {scoredJobs.length} scored roles
+                </p>
+              </div>
+            </section>
+
+            {/* Filter Tabs */}
+            <div className="mb-4 flex flex-wrap items-center gap-1.5">
+              {(["All", "New", "Drafted", "Skipped"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  onClick={() => setFilterTab(tab)}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                    filterTab === tab
+                      ? primaryBtn
+                      : `border ${secondaryBtn}`
+                  }`}
+                >
+                  {tab} ({counts[tab]})
+                </button>
+              ))}
+            </div>
+
+            {/* Crisp Data Table */}
+            <div className={`overflow-x-auto rounded-lg border ${border}`}>
+              {loadingJobs ? (
+                <p className={`p-6 text-sm ${muted}`}>
+                  Loading jobs from Supabase...
+                </p>
+              ) : filteredJobs.length === 0 ? (
+                <p className={`p-8 text-center text-sm ${muted}`}>
+                  No jobs in this view. Click <strong>Scan Jobs</strong> to
+                  fetch fresh listings.
+                </p>
+              ) : (
+                <table className={`w-full text-left text-sm divide-y ${divider}`}>
+                  <thead className={surface}>
+                    <tr>
+                      <th
+                        className={`px-4 py-3 text-[11px] font-medium uppercase tracking-wider ${muted}`}
                       >
-                        {job.status}
-                      </span>
-                    </div>
-                  </div>
-
-                  <p className="text-sm text-slate-300">
-                    {job.company} &middot;{" "}
-                    <span className="text-slate-400">{job.location}</span>
-                  </p>
-
-                  {job.why_fit && (
-                    <p className="mt-3 rounded-lg bg-slate-950/80 p-3 text-xs leading-relaxed text-slate-300">
-                      {job.why_fit}
-                    </p>
-                  )}
-
-                  {job.hr_contact && (
-                    <p className="mt-2 text-xs text-emerald-300">
-                      HR Contact: {job.hr_contact}
-                    </p>
-                  )}
-                </div>
-
-                <div className="mt-4 flex items-center gap-2 border-t border-slate-800 pt-3">
-                  <button
-                    onClick={() => handleDraftJob(job)}
-                    disabled={draftingId === job.job_id}
-                    className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-500 disabled:opacity-50"
-                  >
-                    {draftingId === job.job_id
-                      ? "Scoring & Drafting..."
-                      : "Score & Draft"}
-                  </button>
-                  {job.apply_url && (
-                    <a
-                      href={job.apply_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-slate-800"
-                    >
-                      Apply Link
-                    </a>
-                  )}
-                </div>
-              </article>
-            ))}
-          </section>
+                        Role &amp; Company
+                      </th>
+                      <th
+                        className={`px-4 py-3 text-[11px] font-medium uppercase tracking-wider ${muted}`}
+                      >
+                        Location
+                      </th>
+                      <th
+                        className={`px-4 py-3 text-[11px] font-medium uppercase tracking-wider ${muted}`}
+                      >
+                        Status
+                      </th>
+                      <th
+                        className={`px-4 py-3 text-[11px] font-medium uppercase tracking-wider ${muted}`}
+                      >
+                        Score
+                      </th>
+                      <th
+                        className={`px-4 py-3 text-right text-[11px] font-medium uppercase tracking-wider ${muted}`}
+                      >
+                        Action
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className={`divide-y ${divider}`}>
+                    {filteredJobs.map((job) => (
+                      <tr
+                        key={job.job_id}
+                        className={
+                          dark
+                            ? "hover:bg-zinc-900/40"
+                            : "hover:bg-zinc-50/80"
+                        }
+                      >
+                        <td className="px-4 py-3.5">
+                          <p className="font-medium">{job.title}</p>
+                          <p className={`text-xs ${muted}`}>{job.company}</p>
+                          {job.why_fit && (
+                            <p className={`mt-1 max-w-md text-xs ${muted}`}>
+                              {job.why_fit}
+                            </p>
+                          )}
+                        </td>
+                        <td className={`px-4 py-3.5 text-xs ${muted}`}>
+                          {job.location}
+                        </td>
+                        <td className="px-4 py-3.5 text-xs">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                job.status === "Drafted"
+                                  ? "bg-emerald-500"
+                                  : job.status === "Skipped"
+                                    ? "bg-zinc-400"
+                                    : "bg-sky-500"
+                              }`}
+                            />
+                            {job.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                          {job.match_score !== null
+                            ? `${job.match_score}%`
+                            : "—"}
+                        </td>
+                        <td className="px-4 py-3.5 text-right">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              onClick={() => handleDraftJob(job)}
+                              disabled={draftingId === job.job_id}
+                              className={`rounded-md border px-2.5 py-1 text-xs font-medium transition disabled:opacity-40 ${secondaryBtn}`}
+                            >
+                              {draftingId === job.job_id
+                                ? "Drafting..."
+                                : "Score & Draft"}
+                            </button>
+                            {job.apply_url && (
+                              <a
+                                href={job.apply_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${secondaryBtn}`}
+                              >
+                                Apply ↗
+                              </a>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </>
         )}
       </div>
 
       {/* Draft Modal */}
       {modalData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-xl">
-            <div className="mb-4 flex items-start justify-between gap-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div
+            className={`max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-lg border p-6 shadow-2xl ${border} ${pageBg}`}
+          >
+            <div className="mb-4 flex items-start justify-between gap-4 border-b pb-4 border-inherit">
               <div>
-                <h3 className="text-lg font-semibold text-white">
+                <h3 className="text-base font-semibold">
                   {modalData.job.title}
                 </h3>
-                <p className="text-sm text-slate-400">
-                  {modalData.job.company} &middot; Score:{" "}
-                  {modalData.result.score.match_score}/100 (
-                  {modalData.result.status})
+                <p className={`text-xs ${muted}`}>
+                  {modalData.job.company} &middot; Match:{" "}
+                  <span className="font-mono">
+                    {modalData.result.score.match_score}%
+                  </span>{" "}
+                  ({modalData.result.status})
                 </p>
               </div>
               <button
                 onClick={() => setModalData(null)}
-                className="rounded-lg px-2.5 py-1 text-sm text-slate-400 hover:bg-slate-800 hover:text-white"
+                className={`rounded-md border px-2.5 py-1 text-xs ${secondaryBtn}`}
               >
                 Close
               </button>
             </div>
 
-            <p className="mb-4 rounded-lg bg-slate-950 p-3 text-xs text-slate-300">
+            <p className={`mb-4 rounded-md border p-3 text-xs ${border} ${surface}`}>
               {modalData.result.score.why_fit}
             </p>
 
             {modalData.result.draft ? (
               <div className="space-y-3">
-                <p className="text-xs text-emerald-300">
-                  To: {modalData.result.hr_email || "Not found — use Apply Link"}
+                <p className={`font-mono text-xs ${muted}`}>
+                  To:{" "}
+                  {modalData.result.hr_email || "Not found — use Apply link"}
                 </p>
                 <div>
-                  <p className="text-xs font-medium text-slate-400">Subject</p>
-                  <p className="mt-1 rounded-lg bg-slate-950 p-2.5 text-sm text-white">
+                  <p
+                    className={`text-[11px] font-medium uppercase tracking-wider ${muted}`}
+                  >
+                    Subject
+                  </p>
+                  <p
+                    className={`mt-1 rounded-md border p-2.5 text-sm ${border} ${surface}`}
+                  >
                     {modalData.result.draft.subject}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs font-medium text-slate-400">Body</p>
-                  <pre className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-950 p-3 font-sans text-sm text-slate-200">
+                  <p
+                    className={`text-[11px] font-medium uppercase tracking-wider ${muted}`}
+                  >
+                    Body
+                  </p>
+                  <pre
+                    className={`mt-1 whitespace-pre-wrap rounded-md border p-3 font-sans text-sm ${border} ${surface}`}
+                  >
                     {modalData.result.draft.body}
                   </pre>
                 </div>
@@ -554,29 +740,29 @@ export default function DashboardPage() {
                     onClick={() =>
                       copyText(modalData.result.draft!.subject, "subject")
                     }
-                    className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800"
+                    className={`rounded-md border px-3 py-1.5 text-xs font-medium ${secondaryBtn}`}
                   >
-                    {copiedLabel === "subject" ? "Copied!" : "Copy Subject"}
+                    {copiedLabel === "subject" ? "Copied" : "Copy Subject"}
                   </button>
                   <button
                     onClick={() =>
                       copyText(modalData.result.draft!.body, "body")
                     }
-                    className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-500"
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium ${primaryBtn}`}
                   >
-                    {copiedLabel === "body" ? "Copied!" : "Copy Email Body"}
+                    {copiedLabel === "body" ? "Copied" : "Copy Email Body"}
                   </button>
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-amber-300">
-                This role was marked <strong>Skipped</strong> (either score was
-                below 60 or it required 3+ years of experience).
+              <p className={`text-sm ${muted}`}>
+                Marked <strong>Skipped</strong> (score below 60 or 3+ years
+                experience required).
               </p>
             )}
           </div>
         </div>
       )}
-    </main>
+    </div>
   );
 }
